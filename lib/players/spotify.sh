@@ -7,27 +7,39 @@ spotify_is_running() {
   if pgrep -x "Spotify" > /dev/null; then
     echo "true"
   else
+    # A relaunched Spotify must be queried afresh
+    rm -f "$CACHE_DIR/spotify.status"
     echo "false"
   fi
 }
 
+# Ask Spotify for "state|track_uri" in a single osascript run
+spotify_query_status() {
+  osascript -e 'if application "Spotify" is running then
+    tell application "Spotify"
+      set track_uri to ""
+      try
+        set track_uri to id of current track
+      end try
+      return (player state as string) & "|" & track_uri
+    end tell
+  end if'
+}
+
+spotify_status() {
+  player_status spotify spotify_query_status
+}
+
 # Check if Spotify is playing music
 spotify_is_playing() {
-  # First verify Spotify is actually running
-  if [ "$(spotify_is_running)" != "true" ]; then
-    echo "false"
-    return
-  fi
-
-  local state=$(osascript -e 'tell application "Spotify" to player state' 2>/dev/null)
-  if [ "$state" = "playing" ]; then
+  if [ "$(spotify_is_running)" = "true" ] && [ "$(spotify_status | cut -d'|' -f1)" = "playing" ]; then
     echo "true"
   else
     echo "false"
   fi
 }
 
-# Get current track ID via AppleScript - Extract just the ID portion
+# Get current track ID - Extract just the ID portion
 spotify_get_track_id() {
   # Verify Spotify is running before attempting to get track ID
   if [ "$(spotify_is_running)" != "true" ]; then
@@ -35,9 +47,8 @@ spotify_get_track_id() {
     return
   fi
 
-  full_id=$(osascript -e 'tell application "Spotify" to id of current track' 2>/dev/null)
   # Parse the full URI format (spotify:track:6rqhFgbbKwnb9MLmUQDhG6) to extract just the ID
-  echo "$full_id" | cut -d':' -f3
+  spotify_status | cut -d'|' -f2 | cut -d':' -f3
 }
 
 spotify_get_track_details() {
