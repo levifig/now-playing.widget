@@ -235,6 +235,42 @@ update_track_state() {
   fi
 }
 
+# Start lib/listener.js unless it is already running. It deletes
+# $CACHE_DIR/<player>.status whenever a player announces a change.
+ensure_listener() {
+  local pid_file="$CACHE_DIR/listener.pid" pid
+  pid=$(cat "$pid_file" 2>/dev/null || true)
+  if [ -n "$pid" ] && ps -p "$pid" -o command= 2>/dev/null | grep -q 'listener\.js'; then
+    return 0
+  fi
+  # Statuses cached by an earlier listener may have missed changes
+  rm -f "$CACHE_DIR"/*.status
+  nohup osascript -l JavaScript "$SCRIPT_DIR/listener.js" "$CACHE_DIR" </dev/null >/dev/null 2>&1 &
+  echo $! > "$pid_file"
+}
+
+# Print a player's "state|track_id", querying the player only when the cached
+# status is missing or older than 10 minutes. Every osascript run leaks a
+# WindowServer port, so polls must not run one when nothing changed.
+# Usage: player_status <player> <query_function>
+player_status() {
+  local status_file="$CACHE_DIR/$1.status" status
+  if [ -s "$status_file" ] && [ -z "$(find "$status_file" -mmin +10)" ]; then
+    cat "$status_file"
+    return 0
+  fi
+  # Claim the file first: if the listener deletes it during the query, the
+  # answer may predate the change, so it is not cached.
+  : > "$status_file"
+  status=$($2 2>/dev/null || true)
+  if [ -n "$status" ] && [ -f "$status_file" ]; then
+    echo "$status" > "$status_file"
+  else
+    rm -f "$status_file"
+  fi
+  echo "$status"
+}
+
 # Check if track has changed
 has_track_changed() {
   local cache_file=$1

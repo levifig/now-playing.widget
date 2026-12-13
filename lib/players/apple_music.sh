@@ -6,14 +6,30 @@ apple_music_is_running() {
   if pgrep -x "Music" > /dev/null; then
     echo "true"
   else
+    # A relaunched Music must be queried afresh
+    rm -f "$CACHE_DIR/apple_music.status"
     echo "false"
   fi
 }
 
+# Ask Music for "state|track_id" in a single osascript run
+apple_music_query_status() {
+  osascript -e 'if application "Music" is running then
+    tell application "Music"
+      set track_id to ""
+      if current track exists then set track_id to (id of current track) as string
+      return (player state as string) & "|" & track_id
+    end tell
+  end if'
+}
+
+apple_music_status() {
+  player_status apple_music apple_music_query_status
+}
+
 # Check if Apple Music is playing
 apple_music_is_playing() {
-  state=$(osascript -e 'if application "Music" is running then tell application "Music" to get player state as string' 2>/dev/null)
-  if [ "$state" = "playing" ]; then
+  if [ "$(apple_music_is_running)" = "true" ] && [ "$(apple_music_status | cut -d'|' -f1)" = "playing" ]; then
     echo "true"
   else
     echo "false"
@@ -33,8 +49,9 @@ apple_music_get_state() {
 
 # Get current track ID
 apple_music_get_track_id_local() {
-  track_id=$(osascript -e 'if application "Music" is running then tell application "Music" to if current track exists then get id of current track' 2>/dev/null)
-  echo "$track_id"
+  if [ "$(apple_music_is_running)" = "true" ]; then
+    apple_music_status | cut -d'|' -f2
+  fi
 }
 
 # Get current track details from local Apple Music with robust JSON handling

@@ -48,6 +48,7 @@ fi
 
 # Initialize cache directories with expiration settings
 init_cache "$CACHE_DIR" "$ARTWORK_DIR" "$CACHE_EXPIRATION" "$MAX_CACHE_SIZE"
+ensure_listener
 
 # Determine which player to show based on running state and priority
 determine_active_player() {
