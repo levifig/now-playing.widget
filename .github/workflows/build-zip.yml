@@ -1,0 +1,67 @@
+# Builds now-playing.widget.zip from the tracked widget files.
+#
+# The Übersicht widget gallery downloads
+# https://raw.githubusercontent.com/levifig/now-playing.widget/master/now-playing.widget.zip,
+# so pushes to master commit the rebuilt ZIP there. Pull requests only build it
+# as a downloadable artifact, and published releases get it attached as an asset.
+name: Build widget ZIP
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "lib/**"
+      - now-playing.jsx
+      - widget.json
+      - README.md
+      - LICENSE
+      - .gitattributes
+      - .github/workflows/build-zip.yml
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-zip-${{ github.ref }}
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # git archive includes only tracked files, so cache/, logs/ and
+      # .DS_Store never get in; .gitattributes excludes the repo-only files.
+      - name: Build ZIP
+        run: |
+          git archive --format=zip --prefix=now-playing.widget/ -o now-playing.widget.zip HEAD
+          unzip -l now-playing.widget.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: now-playing.widget
+          path: now-playing.widget.zip
+
+      # Pushes made with GITHUB_TOKEN don't trigger workflows, so this can't loop.
+      - name: Commit ZIP for the Übersicht gallery
+        if: github.event_name != 'pull_request' && github.event_name != 'release' && github.ref == 'refs/heads/master'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add now-playing.widget.zip
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: rebuild now-playing.widget.zip"
+          git push
+
+      - name: Attach ZIP to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          cp now-playing.widget.zip "now-playing.widget-$TAG.zip"
+          gh release upload "$TAG" "now-playing.widget-$TAG.zip" --clobber
