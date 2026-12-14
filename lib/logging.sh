@@ -22,7 +22,8 @@ FS_LOG=""
 
 # Convert log mode string to numeric level
 _get_numeric_level() {
-  case "${LOG_MODE^^}" in
+  # tr instead of ${LOG_MODE^^}: macOS ships bash 3.2, which lacks case conversion
+  case "$(printf '%s' "$LOG_MODE" | tr '[:lower:]' '[:upper:]')" in
     OFF)   echo 0 ;;
     ERROR) echo "$LOG_LEVEL_ERROR" ;;
     WARN)  echo "$LOG_LEVEL_WARN" ;;
