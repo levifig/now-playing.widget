@@ -1,0 +1,6 @@
+# Left out of now-playing.widget.zip (built with git archive by CI)
+.gitattributes export-ignore
+.gitignore export-ignore
+.github export-ignore
+docs export-ignore
+now-playing.widget.zip export-ignore
